@@ -1,25 +1,66 @@
 <!--<script src="https://rhpl.org/wp-content/uploads/2023/04/s-hours.js" nomodule defer></script>-->
 <script src="https://rhpl.org/wp-content/uploads/2023/05/website-search.js" nomodule defer></script>
 <script>
+/* RHPL: tell Google Analytics when a catalog search returns nothing (search_no_results). */
+(function () {
+  // Vega re-runs the footer script on in-app page changes (Kids, 2026-10-04: one search counted twice), so this
+  // starts once per page and keeps what it has sent on the window, where any re-run can see it.
+  if (window.__rhplNoResults) return;
+  var sent = window.__rhplNoResults = {};
+  // The parameters of a PLAIN search (measured 2026-10-04). Anything else is a filter (materialTypeIds,
+  // universalLimiterIds, ...): a filter that narrows a search to nothing is not "searched and not found". An unknown
+  // parameter is treated as a filter, so the error runs toward a missed search, never a false one.
+  var PLAIN = { query: 1, searchType: 1, pageSize: 1, pageNum: 1, viewType: 1 };
+  var timer = null, waits = 0;
+  function norm(s) { return String(s).replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function later(ms) { if (!timer) timer = setTimeout(check, ms); }
+  function check() {
+    timer = null;
+    if (location.pathname.indexOf('/search') !== 0) return;
+    // Vega's own zero-results element, holding the term it searched for. Absent on a page with results, so this is
+    // cheap on every page and never reads the whole page's text.
+    var el = document.querySelector('[data-automation-id="counter-empty-queryText"]');
+    if (!el) return;
+    var term = null, plain = true;
+    location.search.replace(/^\?/, '').split('&').forEach(function (kv) {
+      if (!kv) return;
+      var i = kv.indexOf('='), k = i < 0 ? kv : kv.slice(0, i), v = i < 0 ? '' : kv.slice(i + 1);
+      try { k = decodeURIComponent(k); v = decodeURIComponent(v.replace(/\+/g, ' ')); }
+      catch (e) { plain = false; return; }                  // a malformed address: never throw, never count
+      if (k === 'query') term = v; else if (!PLAIN[k]) plain = false;
+    });
+    if (term === null || !plain || !norm(term)) return;
+    // Vega changes the address BEFORE it redraws, so the message on screen can still be the PREVIOUS search's. Count
+    // only when the message names the search in the address.
+    if (norm(el.textContent) !== norm(term)) return;
+    var key = location.hostname + '|' + norm(term);
+    if (sent[key]) return;
+    // Vega draws "0 results" before its Google tag has loaded, and an event sent before the tag is configured is
+    // dropped (seen in testing). Wait for it, up to 10 seconds, then give up (a blocked tag never loads).
+    if (typeof window.gtag !== 'function') { if (++waits <= 20) later(500); return; }
+    sent[key] = true;
+    var id = /kids/i.test(location.hostname) ? 'G-KCDRDH01BC' : 'G-2RQ16BP2T1';
+    window.gtag('event', 'search_no_results', { search_term: term, results_count: 0, send_to: id });
+  }
+  // at most one pending check: a busy page's many changes cost one cheap look every quarter second
+  var obs = new MutationObserver(function () { later(250); });
+  function start() { obs.observe(document.body, { childList: true, subtree: true }); check(); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
 /*Define regular open hours sunday - saturday*/
         const normalSchedule = ["1:00pm-6:00pm","9:00am-9:00pm","9:00am-9:00pm","9:00am-9:00pm",
             "9:00am-9:00pm","9:00am-6:00pm","9:00am-6:00pm"];
 
         /*Get dates that the organization is closed or different from normal business hours*/
         const UnavailableDates = [
-      ["12-23-2025","9:00am-6:00pm"], ["12-24-2025","Closed"], ["12-25-2025","Closed"],
-      ["12-31-2025","Closed"], ["1-1-2026","Closed"],
-            ["1-23-2026", "9:00am-5:00pm"], ["1-25-2026","Closed"],
-            ["4-5-2026","Closed"],
-            ["4-25-2026","9:00am-4:30pm"], ["5-15-2026","9:00am-9:00pm"],
-      ["5-23-2026","Closed"], ["5-24-2026","Closed"], ["5-25-2026","Closed"],
-      ["7-4-2026","Closed"],
-            ["8-7-2026", "9:00am-5:00pm"], ["9-5-2026","Closed"], ["9-6-2026","Closed"], ["9-7-2026","Closed"],
-            ["11-13-2026","Closed"],
-            ["11-25-2026","9:00am-6:00pm"],
-            ["11-26-2026","Closed"],
-            ["12-23-2026","9:00am-6:00pm"], ["12-24-2026","Closed"], ["12-25-2026","Closed"],
-      ["12-30-2026","9:00am-6:00pm"], ["12-31-2026","Closed"], ["1-1-2027","Closed"]
+      ["12-23-2026","9:00am-6:00pm"], ["12-24-2026","Closed"], ["12-25-2026","Closed"],
+      ["12-30-2026","9:00am-6:00pm"], ["12-31-2026","Closed"], ["1-1-2027","Closed"], 
+      ["3-28-2027","Closed"], 
+      ["5-29-2027","Closed"], ["5-30-2027","Closed"], ["5-31-2027","Closed"], 
+      ["7-4-2027","Closed"], ["8-13-2027","9:00am-5:00pm"], ["9-4-2027","Closed"], ["9-5-2027","Closed"], ["9-6-2027","Closed"],
+      ["9-25-2027","9:00am-4:00pm"], ["11-12-2027","Closed"], ["11-24-2027","9:00am-6:00pm"], ["11-25-2027","Closed"], 
+      ["12-23-2027","9:00am-6:00pm"], ["12-24-2027","Closed"], ["12-25-2027","Closed"],
+      ["12-31-2027","Closed"], ["1-1-2028","Closed"]
         ]
 
         /*Define date variables*/
